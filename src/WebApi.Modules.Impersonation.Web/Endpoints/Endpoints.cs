@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
+using soft.square.net.WebApi.Modules.Impersonation.UseCases.Audit;
 using soft.square.net.WebApi.Modules.Impersonation.UseCases.Candidates;
 using soft.square.net.WebApi.Modules.Impersonation.UseCases.Notices;
 using soft.square.net.WebApi.Modules.Impersonation.UseCases.Sessions;
@@ -14,6 +15,12 @@ namespace soft.square.net.WebApi.Modules.Impersonation.Web.Endpoints;
 internal static class MayAct
 {
     public static readonly string[] AnyOf = [ImpersonationPermissions.Use, PlatformPermissions.Impersonate];
+}
+
+/// <summary>The permission to read the audit: <see cref="ImpersonationPermissions.AuditRead"/> or <see cref="ImpersonationPermissions.Manage"/>.</summary>
+internal static class MayAudit
+{
+    public static readonly string[] AnyOf = [ImpersonationPermissions.AuditRead, ImpersonationPermissions.Manage];
 }
 
 /// <summary>GET /candidates?search=: the members who hold rights now, each with whether the caller may act as them.</summary>
@@ -90,6 +97,77 @@ public sealed class EndSession : IEndpoint
         (await sender.Send(new EndSessionCommand(id), ct)).ToNoContentResult();
 }
 
+/// <summary>GET /sessions: the tenant's sessions, newest first, with their number of writes (the audit).</summary>
+public sealed class ListSessions : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder group) =>
+        group.MapGet("/", HandleAsync)
+            .RequirePermission(MayAudit.AnyOf)
+            .WithName("Impersonation_ListSessions")
+            .WithSummary("The tenant's sessions, filtered by person, state and start time; a page at a time.");
+
+    private static async Task<Results<Ok<Page<SessionRow>>, ProblemHttpResult>> HandleAsync(
+        string? search, string? actorId, string? targetUserId, bool? running, DateTimeOffset? from, DateTimeOffset? to,
+        ISender sender, CancellationToken ct, int page = 1, int pageSize = 50) =>
+        (await sender.Send(new ListSessionsQuery(new SessionFilter(search, actorId, targetUserId, running, from, to), page, pageSize), ct)).ToOkResult();
+}
+
+/// <summary>POST /sessions/end-all: a manager ends every running session, or only an actor's or a member's.</summary>
+public sealed class EndAllSessions : IEndpoint
+{
+    public sealed record EndAll(string? ActorId, string? TargetUserId);
+
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder group) =>
+        group.MapPost("/end-all", HandleAsync)
+            .RequirePermission(ImpersonationPermissions.Manage)
+            .WithName("Impersonation_EndAllSessions")
+            .WithSummary("End every running session of the tenant (or an actor's, or a member's); returns how many ended.");
+
+    private static async Task<Results<Ok<int>, ProblemHttpResult>> HandleAsync([FromBody] EndAll request, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new EndAllSessionsCommand(request.ActorId, request.TargetUserId), ct)).ToOkResult();
+}
+
+/// <summary>GET /audit: the writes made while acting, newest first.</summary>
+public sealed class ListWrites : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder group) =>
+        group.MapGet("/", HandleAsync)
+            .RequirePermission(MayAudit.AnyOf)
+            .WithName("Impersonation_ListWrites")
+            .WithSummary("The writes made while acting, filtered by session, person, route, method and time; a page at a time.");
+
+    private static async Task<Results<Ok<Page<WriteRow>>, ProblemHttpResult>> HandleAsync(
+        Guid? sessionId, string? actorId, string? targetUserId, string? path, string? method, DateTimeOffset? from, DateTimeOffset? to,
+        ISender sender, CancellationToken ct, int page = 1, int pageSize = 50) =>
+        (await sender.Send(new ListWritesQuery(new WriteFilter(sessionId, actorId, targetUserId, path, method, from, to), page, pageSize), ct)).ToOkResult();
+}
+
+/// <summary>
+/// GET /audit/export: the same writes as a CSV file, oldest first, at most 50 000 rows. The header
+/// <c>X-Audit-Truncated: true</c> says more matched.
+/// </summary>
+public sealed class ExportWrites : IEndpoint
+{
+    public const string TruncatedHeader = "X-Audit-Truncated";
+
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder group) =>
+        group.MapGet("/export", HandleAsync)
+            .RequirePermission(MayAudit.AnyOf)
+            .Produces(StatusCodes.Status200OK, contentType: "text/csv")
+            .WithName("Impersonation_ExportWrites")
+            .WithSummary("The writes made while acting, as CSV (UTF-8), with the same filters as the list.");
+
+    private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> HandleAsync(
+        Guid? sessionId, string? actorId, string? targetUserId, string? path, string? method, DateTimeOffset? from, DateTimeOffset? to,
+        HttpResponse response, ISender sender, CancellationToken ct)
+    {
+        var result = await sender.Send(new ExportWritesQuery(new WriteFilter(sessionId, actorId, targetUserId, path, method, from, to)), ct);
+        if (!result.IsSuccess) return result.ToProblem();
+        response.Headers[TruncatedHeader] = result.Value.Truncated ? "true" : "false";
+        return TypedResults.File(result.Value.Content, "text/csv; charset=utf-8", result.Value.FileName);
+    }
+}
+
 /// <summary>GET /notices/{id}: the caller's notice of a session that acted as them.</summary>
 public sealed class GetNotice : IEndpoint
 {
@@ -121,7 +199,7 @@ public sealed class GetSettings : IEndpoint
 {
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder group) =>
         group.MapGet("/", HandleAsync)
-            .RequirePermission([.. MayAct.AnyOf, ImpersonationPermissions.Manage])
+            .RequirePermission([.. MayAct.AnyOf, ImpersonationPermissions.Manage, PlatformPermissions.TenantsManage])
             .WithName("Impersonation_GetSettings")
             .WithSummary("The tenant's limits: the usual and the longest session.");
 

@@ -1,0 +1,70 @@
+@page "/impersonation/settings"
+@inherits ImpersonationPageBase
+
+@*
+  The tenant's limits: the usual length a session gets and the longest one may ask for (never over the hard cap).
+  impersonation.manage or platform.tenants.manage; a stale version is refused (409) so two managers don't overwrite.
+*@
+
+<PageHeader Title="@L["Impersonation settings"]" />
+
+<div class="mud-container imp-page">
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 imp-alert imp-error" role="alert">@Error</p>
+  }
+
+  @if (_settings is null)
+  {
+    <p class="mud-typography mud-typography-body2 imp-muted">@(Busy ? L["Loading…"] : L["The settings could not be read."])</p>
+  }
+  else
+  {
+    <section class="mud-paper mud-elevation-1 imp-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Session length"]</h2>
+      <form class="imp-filters" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="imp-set-default">@L["Usual length (minutes)"]</label>
+          <div class="mud-input-wrapper"><input id="imp-set-default" class="mud-input-slot" type="number" min="1" max="@_settings.HardMaxMinutes" @bind="_default" required /></div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="imp-set-max">@L["Longest (minutes)"]</label>
+          <div class="mud-input-wrapper"><input id="imp-set-max" class="mud-input-slot" type="number" min="1" max="@_settings.HardMaxMinutes" @bind="_max" required /></div>
+        </div>
+        <p class="mud-typography mud-typography-caption imp-muted imp-wide">@L["The usual length is at most the longest, and no session lasts more than {0} minutes.", _settings.HardMaxMinutes]</p>
+        <div class="imp-actions imp-wide">
+          <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+          @if (_settings.UpdatedAt is { } at)
+          {
+            <span class="mud-typography mud-typography-caption imp-muted">@L["Last changed {0}", When(at)]</span>
+          }
+        </div>
+      </form>
+    </section>
+  }
+</div>
+
+@code {
+  private SettingsDto? _settings;
+  private int _default;
+  private int _max;
+
+  protected override Task OnInitializedAsync() => LoadAsync();
+
+  private async Task LoadAsync() =>
+    await RunAsync(async () => Show(await Api.GetSettingsAsync()), toast: false);
+
+  private void Show(SettingsDto settings)
+  {
+    _settings = settings;
+    _default = settings.DefaultMinutes;
+    _max = settings.MaxMinutes;
+  }
+
+  private async Task SaveAsync()
+  {
+    if (_settings is null) return;
+    await RunAsync(async () => Show(await Api.UpdateSettingsAsync(new NewSettings { DefaultMinutes = _default, MaxMinutes = _max, Version = _settings.Version })),
+      () => MudTail.ToastAsync(L["Saved."], "success").AsTask());
+  }
+}

@@ -1,0 +1,26 @@
+@using Microsoft.Extensions.Localization
+@inject IStringLocalizerFactory Texts
+
+@* Previous / next under a list, with "page N of M". *@
+
+@if (Pages > 1)
+{
+  <nav class="imp-pager" aria-label="@L["Pages"]">
+    <button type="button" class="mud-button-root mud-button-text mud-button-medium" @onclick="() => OnPage.InvokeAsync(PageNumber - 1)" disabled="@(Busy || PageNumber <= 1)">@L["Previous"]</button>
+    <span class="mud-typography mud-typography-body2">@L["Page {0} of {1} ({2} in all)", PageNumber, Pages, Total]</span>
+    <button type="button" class="mud-button-root mud-button-text mud-button-medium" @onclick="() => OnPage.InvokeAsync(PageNumber + 1)" disabled="@(Busy || PageNumber >= Pages)">@L["Next"]</button>
+  </nav>
+}
+
+@code {
+  [Parameter] public int Total { get; set; }
+  [Parameter] public int PageNumber { get; set; }
+  [Parameter] public int PageSize { get; set; }
+  [Parameter] public bool Busy { get; set; }
+  [Parameter] public EventCallback<int> OnPage { get; set; }
+
+  private IStringLocalizer? _l;
+  private IStringLocalizer L => _l ??= Texts.Create(typeof(ImpersonationPageBase));
+
+  private int Pages => PageSize <= 0 ? 1 : (Total + PageSize - 1) / PageSize;
+}

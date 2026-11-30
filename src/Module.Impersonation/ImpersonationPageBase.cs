@@ -31,8 +31,11 @@ public abstract class ImpersonationPageBase : ComponentBase, IDisposable
 
     private HttpClient? _http;
 
+    /// <summary>The host's "WebApi" HttpClient: the gateway, with the person's token.</summary>
+    protected HttpClient Http => _http ??= HttpClients.CreateClient(HttpClientNames.WebApi);
+
     /// <summary>The module's routes (/api/impersonation/...) reach the pool that runs the module through the gateway.</summary>
-    protected ImpersonationClient Api => new(_http ??= HttpClients.CreateClient(HttpClientNames.WebApi));
+    protected ImpersonationClient Api => new(Http);
 
     protected bool Busy { get; private set; }
     protected string? Error { get; set; }
@@ -129,6 +132,13 @@ public abstract class ImpersonationPageBase : ComponentBase, IDisposable
         "refused" => L["Ended: the rules no longer allowed it"],
         _ => reason ?? "",
     };
+
+    /// <summary>The start of a day picked in a date field, in the browser's time zone (null when none).</summary>
+    protected static DateTimeOffset? DayStart(DateOnly? day) =>
+        day is { } d ? new DateTimeOffset(d.ToDateTime(TimeOnly.MinValue, DateTimeKind.Local)) : null;
+
+    /// <summary>The end of a picked day (the next day's start), so "to" includes the day itself.</summary>
+    protected static DateTimeOffset? DayEnd(DateOnly? day) => DayStart(day?.AddDays(1));
 
     protected static string When(DateTimeOffset? at) => at?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "";
 }

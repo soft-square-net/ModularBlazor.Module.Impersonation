@@ -22,6 +22,12 @@ public sealed class ImpersonationRoutes : ICarterModule
         ListCurrentSessions.Map(sessions);
         IssueTicket.Map(sessions);
         EndSession.Map(sessions);
+        ListSessions.Map(sessions);
+        EndAllSessions.Map(sessions);
+
+        var audit = app.MapGroup("/audit").WithTags("Audit").AddEndpointFilter<ImpersonationProblemsFilter>();
+        ListWrites.Map(audit);
+        ExportWrites.Map(audit);
 
         var notices = app.MapGroup("/notices").WithTags("Notices").AddEndpointFilter<ImpersonationProblemsFilter>();
         GetNotice.Map(notices);

@@ -62,15 +62,30 @@ This module owns the sessions, the "who may act as whom" rules, the audit rows, 
 | `GET /sessions/current` | signed in | The caller's running sessions |
 | `POST /sessions/{id}/ticket` | the session's actor | `{ ticket, sessionExpiresAt }`; any 4xx means not active. A 403 has also ended the session |
 | `POST /sessions/{id}/end` | its actor, or `impersonation.manage` | 204; 404 when already ended |
+| `GET /sessions?search=&actorId=&targetUserId=&running=&from=&to=&page=&pageSize=` | `impersonation.audit.read` or `.manage` | The tenant's sessions, newest first, each with its number of writes |
+| `POST /sessions/end-all` `{ actorId?, targetUserId? }` | `impersonation.manage` | End every running session (or an actor's, or a member's) and send the notices; the number ended |
+| `GET /audit?sessionId=&actorId=&targetUserId=&path=&method=&from=&to=&page=&pageSize=` | `impersonation.audit.read` or `.manage` | The writes made while acting, newest first, with the session's names and reason |
+| `GET /audit/export` (the same filters) | the same | The writes as CSV (UTF-8 with BOM), oldest first, at most 50 000 rows; `X-Audit-Truncated: true` when more matched |
 | `GET /notices/{id}` | the member acted as | The notice |
 | `POST /notices/{id}/read` | the member acted as | 204; closes it in My work |
-| `GET /settings` | `impersonation.use`, `.manage` or `platform.impersonate` | The tenant's limits |
+| `GET /settings` | `impersonation.use`, `.manage`, `platform.impersonate` or `platform.tenants.manage` | The tenant's limits |
 | `PUT /settings` `{ defaultMinutes, maxMinutes, version }` | `impersonation.manage` or `platform.tenants.manage` | Change them; 409 when stale |
 
 The ticket and end routes are the host's fixed contract (`ImpersonationRoutes` in ModularBlazor.Abstractions). The
 client always calls them with the admin's own token.
 
-`impersonation.audit.read` is declared for the audit pages (P4).
+Pages are at most 200 rows. CSV cells that a spreadsheet would run as a formula (`=`, `+`, `-`, `@`) get a leading
+apostrophe. The audit is never read while acting: every `impersonation.*` permission is blocked then.
+
+## Pages
+
+| Page | Who sees it in the menu | |
+| --- | --- | --- |
+| **Act as…** `/impersonation` | `impersonation.use`, `platform.impersonate` | The picker; resume or end your own session |
+| **Sessions** `/impersonation/sessions` | `impersonation.audit.read`, `.manage` | Every session, by person, state and day; end one or all (manage) |
+| **Audit log** `/impersonation/audit` | the same | Every write, by session, person, route, method and day; Export CSV |
+| **Settings** `/impersonation/settings` | `impersonation.manage`, `platform.tenants.manage` | The usual and the longest length |
+| The notice `/impersonation/notices/{id}` | (from My work) | For the member who was acted as |
 
 ## Settings
 
@@ -89,12 +104,12 @@ with the same value.
 
 ```
 src/WebApi.Modules.Impersonation.Core/             the aggregates: ImpersonationSession, ActingAuditEntry, ImpersonationSettings
-src/WebApi.Modules.Impersonation.UseCases/         the rules (Rules/), sessions, candidates, notices, settings, and the host's session source (Acting/)
-src/WebApi.Modules.Impersonation.Infrastructure/   ImpersonationDbContext and migrations, the identity ticket client, the session clock
+src/WebApi.Modules.Impersonation.UseCases/         the rules (Rules/), sessions, candidates, notices, settings, the audit's lists and CSV (Audit/), and the host's session source (Acting/)
+src/WebApi.Modules.Impersonation.Infrastructure/   ImpersonationDbContext and migrations, the audit reader, the identity ticket client, the session clock
 src/WebApi.Modules.Impersonation.Web/              entry assembly: the manifest, the route table, the endpoints
 src/openapi/impersonation.json                     the OpenAPI document, exported from Web
 src/WebApi.Modules.Impersonation.Client/           the typed API client (NSwag): a hidden client module
-src/Module.Impersonation/                          the Blazor client: Act as… (/impersonation), the notice page, the header action, Arabic
+src/Module.Impersonation/                          the Blazor client: Act as…, Sessions, Audit log, Settings, the notice page, the header action, Arabic
 tests/         UnitTests (Core, UseCases; NSubstitute) and IntegrationTests (data on SQLite, the ticket client against a fake service)
 playground/    Aspire AppHost: the platform (from a Platform checkout) with this module in it
 ```
@@ -147,7 +162,7 @@ The client parts are two assemblies, uploaded on the client's Client Modules pag
 first:
 
 - `soft.square.net.WebApi.Modules.Impersonation.Client.dll` (hidden);
-- `soft.square.net.Module.Impersonation.dll` (Act as…, the notice page).
+- `soft.square.net.Module.Impersonation.dll` (the pages, the menu, the header action).
 
 The playground builds all three for you: `playground/out/impersonation.zip` and `playground/out/client/`.
 
