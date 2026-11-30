@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The migration harness: applies the module's migrations, one set per engine, to a real PostgreSQL, SQL Server, MySQL
+    and Oracle database in Docker (Testcontainers), runs the audit's queries there (the correlated write count, the
+    case-insensitive search and the left join from writes to sessions), and checks that each engine's model snapshot
+    matches the model. Without Docker the database tests are skipped.
+  -->
+
+  <ItemGroup>
+    <PackageReference Include="soft.square.net.WebApi.Data" Version="$(ModularBlazorPlatformVersion)" />
+    <PackageReference Include="Testcontainers.PostgreSql" Version="4.17.0" />
+    <PackageReference Include="Testcontainers.MsSql" Version="4.17.0" />
+    <PackageReference Include="Testcontainers.MySql" Version="4.17.0" />
+    <PackageReference Include="Testcontainers.Oracle" Version="4.17.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\WebApi.Modules.Impersonation.Infrastructure\WebApi.Modules.Impersonation.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\WebApi.Modules.Impersonation.UseCases\WebApi.Modules.Impersonation.UseCases.csproj" />
+  </ItemGroup>
+
+</Project>
