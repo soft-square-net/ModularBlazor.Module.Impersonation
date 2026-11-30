@@ -1,10 +1,12 @@
 @page "/impersonation"
 @inherits ImpersonationPageBase
+@inject ICurrentUserService Users
 
 @*
   The picker: the members who hold rights in this tenant, each with the rules' answer for you; a reason (required) and
   a length; then the host's identity switch takes over and the banner shows on every page. Your running session, if
-  any, can be resumed or ended here.
+  any, can be resumed or ended here. A platform administrator, whose own sign-in has no tenant, first names the
+  organisation: every call, and the host's switch, then carry it as X-Tenant.
 *@
 
 <PageHeader Title="@L["Act as another member"]" />
@@ -31,6 +33,28 @@
   }
   else
   {
+    @if (_needsTenant)
+    {
+      <section class="mud-paper mud-elevation-1 imp-card">
+        <h2 class="mud-typography mud-typography-h6">@L["Organisation"]</h2>
+        <form class="imp-tenant" @onsubmit="UseTenantAsync" @onsubmit:preventDefault>
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="imp-tenant">@L["Organisation id"]</label>
+            <div class="mud-input-wrapper">
+              <input id="imp-tenant" class="mud-input-slot" dir="ltr" autocomplete="off" placeholder="acme" @bind="_tenantInput" @bind:event="oninput" />
+            </div>
+            <p class="mud-input-helper-text">@L["Your sign-in belongs to no organisation: name the one whose member you act as."]</p>
+          </div>
+          <div class="imp-actions">
+            <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium"
+                    disabled="@(Busy || string.IsNullOrWhiteSpace(_tenantInput))">@L["Use"]</button>
+          </div>
+        </form>
+      </section>
+    }
+
+    @if (!_needsTenant || Tenant is not null)
+    {
     @if (_current.Count > 0)
     {
       <section class="mud-paper mud-elevation-1 imp-card">
@@ -115,6 +139,7 @@
         </div>
       </section>
     }
+    }
   }
 </div>
 
@@ -126,6 +151,8 @@
   private string _reason = "";
   private int _minutes = 30;
   private int _maxMinutes = 60;
+  private bool _needsTenant;
+  private string _tenantInput = "";
 
   private IReadOnlyList<CandidateDto> Shown => _candidates is null ? [] : _candidates
     .Where(c => string.IsNullOrWhiteSpace(_search)
@@ -133,11 +160,24 @@
       || c.UserId.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase))
     .ToList();
 
-  protected override Task OnInitializedAsync() => LoadAsync();
+  protected override async Task OnInitializedAsync()
+  {
+    var user = await Users.GetUserInfoAsync();
+    _needsTenant = user is not null && string.IsNullOrEmpty(user.Tenant);
+    await LoadAsync();
+  }
+
+  private async Task UseTenantAsync()
+  {
+    if (string.IsNullOrWhiteSpace(_tenantInput)) return;
+    Tenant = _tenantInput;
+    (_candidates, _current, _selected) = (null, [], null);
+    await LoadAsync();
+  }
 
   private async Task LoadAsync()
   {
-    if (Switch.Current is not null) return;
+    if (Switch.Current is not null || (_needsTenant && Tenant is null)) return;
     await RunAsync(async () =>
     {
       _current = (await Api.ListCurrentSessionsAsync()).ToList();
@@ -169,7 +209,7 @@
   private async Task SwitchAsync(SessionDto session, bool endWhenRefused)
   {
     var result = IdentitySwitchResult.SessionNotActive;
-    await RunAsync(async () => result = await Switch.StartAsync(session.Id.ToString()));
+    await RunAsync(async () => result = await Switch.StartAsync(session.Id.ToString(), Tenant));
     if (result == IdentitySwitchResult.Started)
     {
       Nav.NavigateTo("");

@@ -10,7 +10,7 @@ namespace soft.square.net.WebApi.Modules.Impersonation.Web;
 /// services. The composition root: the runtime creates it, reads the manifest and calls <see cref="ConfigureServices"/>
 /// on the module's own container; the endpoints are in <see cref="ImpersonationRoutes"/>, mapped under
 /// <c>/api/impersonation</c>. Tenant data, schema "impersonation".
-/// <para>The host owns the rest of impersonation (platform 1.0.0-preview.12): the token check on every request, the
+/// <para>The host owns the rest of impersonation (platform 1.0.0-preview.13): the token check on every request, the
 /// blocked permissions, the write audit hook, the client's identity switch and the banner. This module is the session
 /// source the host asks (<see cref="IActingSessionSource"/>).</para>
 /// </summary>

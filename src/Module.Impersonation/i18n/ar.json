@@ -105,5 +105,9 @@
   "The usual length is at most the longest, and no session lasts more than {0} minutes.": "لا تزيد المدة المعتادة على أطول مدة، ولا تدوم أي جلسة أكثر من {0} دقيقة.",
   "Save": "حفظ",
   "Last changed {0}": "آخر تغيير {0}",
-  "Saved.": "تم الحفظ."
+  "Saved.": "تم الحفظ.",
+  "Organisation": "المؤسسة",
+  "Organisation id": "معرّف المؤسسة",
+  "Your sign-in belongs to no organisation: name the one whose member you act as.": "حسابك لا يتبع أي مؤسسة: اكتب المؤسسة التي تعمل باسم أحد أعضائها.",
+  "Use": "استخدام"
 }
