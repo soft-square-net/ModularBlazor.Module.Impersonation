@@ -3,7 +3,7 @@
 Impersonation is a runtime module of the [ModularBlazor](https://github.com/soft-square-net/ModularBlazor.Platform)
 platform. An admin can **act as another member** for a limited time, to see and do what that member sees and does.
 It was generated from the `platform-module-ca` template (Ardalis Clean Architecture). It needs platform
-**1.0.0-preview.12** or later.
+**1.0.0-preview.13** or later.
 
 The platform owns the parts that must hold whether or not this module is loaded:
 
@@ -81,11 +81,11 @@ apostrophe. The audit is never read while acting: every `impersonation.*` permis
 
 | Page | Who sees it in the menu | |
 | --- | --- | --- |
-| **Act as…** `/impersonation` | `impersonation.use`, `platform.impersonate` | The picker; resume or end your own session |
+| **Act as…** `/impersonation` | `impersonation.use`, `platform.impersonate` | The picker; resume or end your own session. A platform admin, whose sign-in has no tenant, first names the organisation: it is sent as `X-Tenant`, and to the host's switch |
 | **Sessions** `/impersonation/sessions` | `impersonation.audit.read`, `.manage` | Every session, by person, state and day; end one or all (manage) |
 | **Audit log** `/impersonation/audit` | the same | Every write, by session, person, route, method and day; Export CSV |
 | **Settings** `/impersonation/settings` | `impersonation.manage`, `platform.tenants.manage` | The usual and the longest length |
-| The notice `/impersonation/notices/{id}` | (from My work) | For the member who was acted as |
+| The notice `/impersonation/notices/{id}` | (from My work) | For the member who was acted as. Its My work title is in English and Arabic |
 
 ## Settings
 
@@ -171,7 +171,7 @@ The playground builds all three for you: `playground/out/impersonation.zip` and 
 `playground/` is a small Aspire AppHost: PostgreSQL, the identity service, one WebApi and the Blazor client, with this
 module in it. It builds the platform from source, from a
 [ModularBlazor.Platform](https://github.com/soft-square-net/ModularBlazor.Platform) checkout next to this repo, at
-`v1.0.0-preview.12` or later:
+`v1.0.0-preview.13` or later:
 
 ```
 <workspace>/Platform                  git clone https://github.com/soft-square-net/ModularBlazor.Platform Platform

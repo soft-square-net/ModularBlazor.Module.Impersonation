@@ -35,14 +35,27 @@ public static class ImpersonationEvents
         },
     ];
 
-    /// <summary>The notice of a session, as other modules see it.</summary>
-    public static WorkItemSnapshot Notice(ImpersonationSession session) => new(
-        new WorkItemRef(ModuleId, NoticeType, session.Id.ToString()),
-        $"{session.ActorName ?? session.ActorId} acted as you",
-        session.NoticeState ?? NoticeStates.Unread,
-        WorkItemAssignee.User(session.TargetUserId),
-        DueAt: null,
-        UnitId: null) { Sequence = session.Version };
+    /// <summary>The notice of a session, as other modules see it: its title in English and Arabic ("My work" shows the reader's).</summary>
+    public static WorkItemSnapshot Notice(ImpersonationSession session)
+    {
+        var titles = NoticeTitles(session);
+        return new(
+            new WorkItemRef(ModuleId, NoticeType, session.Id.ToString()),
+            titles["en"],
+            session.NoticeState ?? NoticeStates.Unread,
+            WorkItemAssignee.User(session.TargetUserId),
+            DueAt: null,
+            UnitId: null) { Sequence = session.Version, Titles = titles };
+    }
+
+    /// <summary>"{actor} acted as you", saying so when the actor is a platform administrator (as the notice page does).</summary>
+    public static IReadOnlyDictionary<string, string> NoticeTitles(ImpersonationSession session)
+    {
+        var actor = session.ActorName ?? session.ActorId;
+        return session.ByPlatformAdmin
+            ? new Dictionary<string, string> { ["en"] = $"{actor} (a platform administrator) acted as you", ["ar"] = $"عمل {actor} (مسؤول المنصة) باسمك" }
+            : new Dictionary<string, string> { ["en"] = $"{actor} acted as you", ["ar"] = $"عمل {actor} باسمك" };
+    }
 
     /// <summary>Puts the notice of a session that has just ended in the module's outbox (sent with the same save).</summary>
     public static void PublishNotice(this IIntegrationEvents events, ImpersonationSession session) =>

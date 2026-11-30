@@ -21,7 +21,7 @@ public abstract class ImpersonationPageBase : ComponentBase, IDisposable
     [Inject] protected MudTailRuntime MudTail { get; set; } = default!;
     [Inject] protected NavigationManager Nav { get; set; } = default!;
 
-    /// <summary>The host's identity switch (platform 1.0.0-preview.12): acting starts and ends there.</summary>
+    /// <summary>The host's identity switch (platform 1.0.0-preview.13): acting starts and ends there.</summary>
     [Inject] protected IIdentitySwitch Switch { get; set; } = default!;
 
     private IStringLocalizer? _l;
@@ -30,9 +30,35 @@ public abstract class ImpersonationPageBase : ComponentBase, IDisposable
     protected IStringLocalizer L => _l ??= Texts.Create(typeof(ImpersonationPageBase));
 
     private HttpClient? _http;
+    private string? _tenant;
 
-    /// <summary>The host's "WebApi" HttpClient: the gateway, with the person's token.</summary>
-    protected HttpClient Http => _http ??= HttpClients.CreateClient(HttpClientNames.WebApi);
+    /// <summary>
+    /// The tenant the calls are for, sent as <c>X-Tenant</c>: set only for a person whose own token has no tenant (a
+    /// platform administrator), else null and the token's tenant counts.
+    /// </summary>
+    protected string? Tenant
+    {
+        get => _tenant;
+        set
+        {
+            var tenant = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+            if (tenant == _tenant) return;
+            _tenant = tenant;
+            _http = null;
+        }
+    }
+
+    /// <summary>The host's "WebApi" HttpClient: the gateway, with the person's token (and <see cref="Tenant"/>).</summary>
+    protected HttpClient Http
+    {
+        get
+        {
+            if (_http is not null) return _http;
+            _http = HttpClients.CreateClient(HttpClientNames.WebApi); // a new client each time: the header is this page's
+            if (_tenant is not null) _http.DefaultRequestHeaders.Add(ImpersonationRoutes.TenantHeader, _tenant);
+            return _http;
+        }
+    }
 
     /// <summary>The module's routes (/api/impersonation/...) reach the pool that runs the module through the gateway.</summary>
     protected ImpersonationClient Api => new(Http);
