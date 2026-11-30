@@ -24,7 +24,7 @@
   @if (Switch.Current is { } acting)
   {
     <section class="mud-paper mud-elevation-1 imp-card" role="status">
-      <h2 class="mud-typography mud-typography-h6">@L["You are acting as {0}", acting.Name ?? acting.Email ?? acting.UserId]</h2>
+      <h2 class="mud-typography mud-typography-h6">@L["You are acting as {0}", PersonText(acting.UserId, acting.Name)]</h2>
       <p class="mud-typography mud-typography-body2 imp-muted">@L["Return to yourself before acting as someone else."]</p>
       <div class="imp-actions">
         <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="ReturnAsync" disabled="@Busy">@L["Return to me"]</button>
@@ -62,7 +62,7 @@
         @foreach (var session in _current)
         {
           <div class="imp-session">
-            <p class="mud-typography mud-typography-body1">@L["As {0}, until {1}", session.TargetName ?? session.TargetUserId, When(session.ExpiresAt)]</p>
+            <p class="mud-typography mud-typography-body1">@L["As {0}, until {1}", PersonText(session.TargetUserId, session.TargetName), When(session.ExpiresAt)]</p>
             <p class="mud-typography mud-typography-body2 imp-muted">@session.Reason</p>
             <div class="imp-actions">
               <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => ResumeAsync(session)" disabled="@Busy">@L["Resume"]</button>
@@ -99,7 +99,7 @@
             <li role="option" aria-selected="@(selected ? "true" : "false")" aria-disabled="@(member.Allowed ? "false" : "true")"
                 class="imp-member @(selected ? "imp-selected" : "") @(member.Allowed ? "" : "imp-refused")">
               <button type="button" class="imp-member-button" @onclick="() => Select(member)" disabled="@(!member.Allowed)">
-                <span class="mud-typography mud-typography-body1">@(member.Name ?? member.UserId)</span>
+                <span class="mud-typography mud-typography-body1">@Person(member.UserId, member.Name)</span>
                 <span class="mud-typography mud-typography-caption imp-muted imp-permissions">@string.Join(", ", member.Permissions)</span>
                 @if (!member.Allowed)
                 {
@@ -115,7 +115,7 @@
     @if (_selected is { } target)
     {
       <section class="mud-paper mud-elevation-1 imp-card">
-        <h2 class="mud-typography mud-typography-h6">@L["Act as {0}", target.Name ?? target.UserId]</h2>
+        <h2 class="mud-typography mud-typography-h6">@L["Act as {0}", PersonText(target.UserId, target.Name)]</h2>
         <div class="imp-grid">
           <div class="mud-input-control">
             <label class="mud-input-label" for="imp-reason">@L["Reason"] *</label>
@@ -157,7 +157,7 @@
   private IReadOnlyList<CandidateDto> Shown => _candidates is null ? [] : _candidates
     .Where(c => string.IsNullOrWhiteSpace(_search)
       || (c.Name ?? "").Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase)
-      || c.UserId.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase))
+      || PersonText(c.UserId, c.Name).Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase))
     .ToList();
 
   protected override async Task OnInitializedAsync()
@@ -186,6 +186,8 @@
       _maxMinutes = limits.MaxMinutes;
       _candidates = (await Api.ListCandidatesAsync(null)).ToList();
     }, toast: false);
+    await ResolveNamesAsync(_current.Select(s => (s.TargetUserId, s.TargetName))
+      .Concat((_candidates ?? []).Select(c => (c.UserId, c.Name))));
   }
 
   private void Select(CandidateDto member)

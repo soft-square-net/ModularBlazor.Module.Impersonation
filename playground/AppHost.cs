@@ -78,12 +78,18 @@ var webApi = builder.AddProject<Projects.WebApi>("webapi", launchProfileName: nu
     .WithEnvironment("Access__DevGrants__0__Permissions__0", "impersonation.*")
     .WithEnvironment("Access__DevGrants__0__Permissions__1", "menus.manage")
     .WithEnvironment("Access__DevGrants__0__Permissions__2", "branding.manage")
+    // The user picker (platform 1.0.0-preview.15) shows email addresses only to holders of users.email.read, through the
+    // WebApi's members client; acme-admin holds it here, so the Audit page's person fields show them (not while acting:
+    // the permission is blocked then).
+    .WithEnvironment("Access__DevGrants__0__Permissions__3", "users.email.read")
     .WithEnvironment("Access__DevGrants__1__Tenant", "acme")
     .WithEnvironment("Access__DevGrants__1__Email", "editor@modular.local")
     .WithEnvironment("Access__DevGrants__1__Permissions__0", "menus.manage")
     // The module's identity client secret: a host override, like any secret. Read from the identity service's own
     // Development settings (Identity:ImpersonationClient:ClientSecret), so no secret is written in this repo.
     .WithEnvironment("Modules__Settings__impersonation__Impersonation__Identity__ClientSecret", IdentityDevSetting("Identity:ImpersonationClient:ClientSecret"))
+    // The WebApi's members client (the member search with email addresses), from the same Development settings.
+    .WithEnvironment("Auth__Members__ClientSecret", IdentityDevSetting("Identity:MembersClient:ClientSecret"))
     .WaitFor(identity)
     .WithHttpHealthCheck("/health");
 if (mode == "dev")
