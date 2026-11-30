@@ -1,0 +1,174 @@
+@page "/impersonation/audit"
+@inherits ImpersonationPageBase
+
+@*
+  The writes made while acting, newest first: when, who acted as whom, the method and route, and the answer. Filters
+  by session (?session= from the Sessions page), person, route text, method and day. "Export CSV" makes a file of the
+  same filter (oldest first, at most 50 000 rows), then offers it to save.
+*@
+
+<PageHeader Title="@L["Audit log"]" />
+
+<div class="mud-container imp-page">
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 imp-alert imp-error" role="alert">@Error</p>
+  }
+
+  <section class="mud-paper mud-elevation-1 imp-card">
+    <form class="imp-filters" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+      @if (Session is { } session)
+      {
+        <p class="mud-typography mud-typography-body2 imp-wide">
+          @L["Only the session {0}.", session.ToString()[..8]]
+          <a href="impersonation/audit">@L["Show every session"]</a>
+        </p>
+      }
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="imp-a-actor">@L["Who acted (id)"]</label>
+        <div class="mud-input-wrapper"><input id="imp-a-actor" class="mud-input-slot" type="search" @bind="_actor" autocomplete="off" /></div>
+      </div>
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="imp-a-target">@L["As whom (id)"]</label>
+        <div class="mud-input-wrapper"><input id="imp-a-target" class="mud-input-slot" type="search" @bind="_target" autocomplete="off" /></div>
+      </div>
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="imp-a-path">@L["Route contains"]</label>
+        <div class="mud-input-wrapper"><input id="imp-a-path" class="mud-input-slot" type="search" @bind="_path" autocomplete="off" dir="ltr" /></div>
+      </div>
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="imp-a-method">@L["Method"]</label>
+        <div class="mud-input-wrapper">
+          <select id="imp-a-method" class="mud-input-slot" @bind="_method">
+            <option value="">@L["All"]</option>
+            @foreach (var m in Methods)
+            {
+              <option value="@m">@m</option>
+            }
+          </select>
+        </div>
+      </div>
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="imp-a-from">@L["From day"]</label>
+        <div class="mud-input-wrapper"><input id="imp-a-from" class="mud-input-slot" type="date" @bind="_from" /></div>
+      </div>
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="imp-a-to">@L["To day"]</label>
+        <div class="mud-input-wrapper"><input id="imp-a-to" class="mud-input-slot" type="date" @bind="_to" /></div>
+      </div>
+      <div class="imp-actions imp-wide">
+        <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Search"]</button>
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="ExportAsync" disabled="@Busy">@L["Export CSV"]</button>
+        @if (_file is not null)
+        {
+          <a class="mud-button-root mud-button-text mud-button-primary mud-button-medium" href="@_file.Url" download="@_file.Name">@L["Save {0}", _file.Name]</a>
+          @if (_file.Truncated)
+          {
+            <span class="mud-typography mud-typography-caption imp-muted">@L["Only the first 50 000 rows: narrow the filter for the rest."]</span>
+          }
+        }
+      </div>
+    </form>
+  </section>
+
+  @if (_page is null)
+  {
+    <p class="mud-typography mud-typography-body2 imp-muted">@(Busy ? L["Loading…"] : L["The audit could not be read."])</p>
+  }
+  else if (_page.Items.Count == 0)
+  {
+    <p class="mud-typography mud-typography-body2 imp-muted">@L["No change matches."]</p>
+  }
+  else
+  {
+    <div class="imp-table-wrap">
+      <table class="imp-table">
+        <thead>
+          <tr>
+            <th scope="col">@L["When"]</th>
+            <th scope="col">@L["Who acted"]</th>
+            <th scope="col">@L["As whom"]</th>
+            <th scope="col">@L["Method"]</th>
+            <th scope="col">@L["Route"]</th>
+            <th scope="col">@L["Answer"]</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach (var w in _page.Items)
+          {
+            <tr>
+              <td>@When(w.At)</td>
+              <td>@(w.ActorName ?? w.ActorId)</td>
+              <td>@(w.TargetName ?? w.TargetUserId)</td>
+              <td><code>@w.Method</code></td>
+              <td class="imp-route" dir="ltr"><code>@w.Path</code></td>
+              <td class="@(w.StatusCode >= 400 ? "imp-refusal" : "")">@w.StatusCode</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <Pager Total="_page.Total" PageNumber="_pageNumber" PageSize="PageSize" Busy="Busy" OnPage="GoToAsync" />
+  }
+</div>
+
+@code {
+  private const int PageSize = 50;
+  private static readonly string[] Methods = ["POST", "PUT", "PATCH", "DELETE"];
+
+  [SupplyParameterFromQuery(Name = "session")] public Guid? Session { get; set; }
+
+  private string? _actor;
+  private string? _target;
+  private string? _path;
+  private string _method = "";
+  private DateOnly? _from;
+  private DateOnly? _to;
+  private int _pageNumber = 1;
+  private PageOfWriteRow? _page;
+  private CsvFile? _file;
+
+  private sealed record CsvFile(string Name, string Url, bool Truncated);
+
+  protected override Task OnParametersSetAsync() => GoToAsync(1);
+
+  private Task SearchAsync() => GoToAsync(1);
+
+  private async Task GoToAsync(int number)
+  {
+    _pageNumber = number;
+    _file = null;
+    await RunAsync(async () => _page = await Api.ListWritesAsync(Session, Blank(_actor), Blank(_target), Blank(_path), Blank(_method),
+      DayStart(_from), DayEnd(_to), _pageNumber, PageSize), toast: false);
+  }
+
+  // The generated client drops the body of a file answer, so the export is read with the same HttpClient (the
+  // person's token, through the gateway) and offered as a data: link to save.
+  private async Task ExportAsync()
+  {
+    _file = null;
+    await RunAsync(async () =>
+    {
+      var query = new List<string>();
+      void Add(string name, string? value) { if (!string.IsNullOrWhiteSpace(value)) query.Add($"{name}={Uri.EscapeDataString(value.Trim())}"); }
+      Add("sessionId", Session?.ToString());
+      Add("actorId", _actor);
+      Add("targetUserId", _target);
+      Add("path", _path);
+      Add("method", _method);
+      Add("from", DayStart(_from)?.ToString("O"));
+      Add("to", DayEnd(_to)?.ToString("O"));
+
+      using var response = await Http.GetAsync("api/impersonation/audit/export" + (query.Count > 0 ? "?" + string.Join('&', query) : ""));
+      var body = await response.Content.ReadAsByteArrayAsync();
+      if (!response.IsSuccessStatusCode)
+        throw new ImpersonationApiException("The export failed.", (int)response.StatusCode, System.Text.Encoding.UTF8.GetString(body), new Dictionary<string, IEnumerable<string>>(), null);
+
+      var name = response.Content.Headers.ContentDisposition?.FileNameStar ?? response.Content.Headers.ContentDisposition?.FileName?.Trim('"') ?? "impersonation-audit.csv";
+      var truncated = response.Headers.TryGetValues("X-Audit-Truncated", out var values) && values.FirstOrDefault() == "true";
+      _file = new CsvFile(name, "data:text/csv;charset=utf-8;base64," + Convert.ToBase64String(body), truncated);
+    });
+  }
+
+  private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}

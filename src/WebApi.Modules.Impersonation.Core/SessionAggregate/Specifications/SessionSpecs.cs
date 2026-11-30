@@ -19,3 +19,14 @@ public sealed class ExpiredOpenSessionsSpec : Specification<ImpersonationSession
     public ExpiredOpenSessionsSpec(DateTimeOffset now, int take) =>
         Query.Where(s => s.EndedAt == null && s.ExpiresAt <= now).OrderBy(s => s.ExpiresAt).Take(take);
 }
+
+/// <summary>Sessions not ended yet (expired ones too: ending them sends their notices now), optionally of one actor or member.</summary>
+public sealed class RunningSessionsSpec : Specification<ImpersonationSession>
+{
+    public RunningSessionsSpec(string? actorId, string? targetUserId)
+    {
+        Query.Where(s => s.EndedAt == null);
+        if (!string.IsNullOrWhiteSpace(actorId)) Query.Where(s => s.ActorId == actorId);
+        if (!string.IsNullOrWhiteSpace(targetUserId)) Query.Where(s => s.TargetUserId == targetUserId);
+    }
+}
