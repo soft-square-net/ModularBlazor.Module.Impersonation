@@ -5,6 +5,7 @@ using Microsoft.Extensions.Localization;
 using soft.square.net.ModularBlazor.Abstractions;
 using soft.square.net.ModularBlazor.Abstractions.Auth;
 using soft.square.net.ModularBlazor.Abstractions.MudTail;
+using soft.square.net.ModularBlazor.Abstractions.Users;
 using soft.square.net.WebApi.Modules.Impersonation.Client;
 
 namespace soft.square.net.Module.Impersonation;
@@ -20,6 +21,9 @@ public abstract class ImpersonationPageBase : ComponentBase, IDisposable
     [Inject] protected IStringLocalizerFactory Texts { get; set; } = default!;
     [Inject] protected MudTailRuntime MudTail { get; set; } = default!;
     [Inject] protected NavigationManager Nav { get; set; } = default!;
+
+    /// <summary>The host's member search (platform 1.0.0-preview.15): names for ids the server sent without one.</summary>
+    [Inject] protected IUserSearchService People { get; set; } = default!;
 
     /// <summary>The host's identity switch (platform 1.0.0-preview.13): acting starts and ends there.</summary>
     [Inject] protected IIdentitySwitch Switch { get; set; } = default!;
@@ -165,6 +169,42 @@ public abstract class ImpersonationPageBase : ComponentBase, IDisposable
 
     /// <summary>The end of a picked day (the next day's start), so "to" includes the day itself.</summary>
     protected static DateTimeOffset? DayEnd(DateOnly? day) => DayStart(day?.AddDays(1));
+
+    private readonly Dictionary<string, UserItem> _names = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Looks up the members' names for the ids whose row came without one (the server keeps the name seen when the
+    /// session started; older rows, or a member with no name then, have none). Never throws: an id that is not a member
+    /// (any more) stays unknown.
+    /// </summary>
+    protected async Task ResolveNamesAsync(IEnumerable<(string Id, string? Name)> people)
+    {
+        var missing = people.Where(p => string.IsNullOrWhiteSpace(p.Name) && !string.IsNullOrWhiteSpace(p.Id) && !_names.ContainsKey(p.Id))
+            .Select(p => p.Id).Distinct(StringComparer.Ordinal).ToList();
+        if (missing.Count == 0) return;
+        foreach (var (id, person) in await People.ResolveAsync(missing)) _names[id] = person;
+    }
+
+    /// <summary>
+    /// A person as the pages show them: the name the server sent, else the member's current name, else "Unknown user"
+    /// (the id stays in the tooltip and the CSV export, never in the text).
+    /// </summary>
+    protected RenderFragment Person(string? id, string? name) => builder =>
+    {
+        var text = !string.IsNullOrWhiteSpace(name) ? name
+            : id is not null && _names.TryGetValue(id, out var person) ? person.DisplayName
+            : L["Unknown user"].Value;
+        builder.OpenElement(0, "bdi");
+        if (id is not null) builder.AddAttribute(1, "title", id);
+        builder.AddContent(2, text);
+        builder.CloseElement();
+    };
+
+    /// <summary>The same as text (for a sentence such as "Act as {0}").</summary>
+    protected string PersonText(string? id, string? name) =>
+        !string.IsNullOrWhiteSpace(name) ? name
+        : id is not null && _names.TryGetValue(id, out var person) ? person.DisplayName
+        : L["Unknown user"].Value;
 
     protected static string When(DateTimeOffset? at) => at?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "";
 }

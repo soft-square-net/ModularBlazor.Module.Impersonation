@@ -50,10 +50,13 @@
 
   private NoticeDto? _notice;
 
-  private string Who => _notice?.ActorName ?? _notice?.ActorId ?? "";
+  private string Who => PersonText(_notice?.ActorId, _notice?.ActorName);
 
-  protected override async Task OnParametersSetAsync() =>
+  protected override async Task OnParametersSetAsync()
+  {
     await RunAsync(async () => _notice = await Api.GetNoticeAsync(Id), toast: false);
+    if (_notice is not null) await ResolveNamesAsync([(_notice.ActorId, _notice.ActorName)]);
+  }
 
   private async Task MarkReadAsync() =>
     await RunAsync(() => Api.MarkNoticeReadAsync(Id), async () => _notice = await Api.GetNoticeAsync(Id));

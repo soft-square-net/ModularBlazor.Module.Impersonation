@@ -3,7 +3,9 @@
 
 @*
   The writes made while acting, newest first: when, who acted as whom, the method and route, and the answer. Filters
-  by session (?session= from the Sessions page), person, route text, method and day. "Export CSV" makes a file of the
+  by session (?session= from the Sessions page), person (picked with the host's user field: the tenant's members, by
+  name; a platform administrator who acted is no member, so only the unfiltered list shows them), route text, method
+  and day. "Export CSV" makes a file of the
   same filter (oldest first, at most 50 000 rows), then offers it to save.
 *@
 
@@ -24,14 +26,8 @@
           <a href="impersonation/audit">@L["Show every session"]</a>
         </p>
       }
-      <div class="mud-input-control">
-        <label class="mud-input-label" for="imp-a-actor">@L["Who acted (id)"]</label>
-        <div class="mud-input-wrapper"><input id="imp-a-actor" class="mud-input-slot" type="search" @bind="_actor" autocomplete="off" /></div>
-      </div>
-      <div class="mud-input-control">
-        <label class="mud-input-label" for="imp-a-target">@L["As whom (id)"]</label>
-        <div class="mud-input-wrapper"><input id="imp-a-target" class="mud-input-slot" type="search" @bind="_target" autocomplete="off" /></div>
-      </div>
+      <UserField Label="@L["Who acted"]" @bind-Value="_actor" PickerTitle="@L["Who acted"]" />
+      <UserField Label="@L["As whom"]" @bind-Value="_target" PickerTitle="@L["As whom"]" />
       <div class="mud-input-control">
         <label class="mud-input-label" for="imp-a-path">@L["Route contains"]</label>
         <div class="mud-input-wrapper"><input id="imp-a-path" class="mud-input-slot" type="search" @bind="_path" autocomplete="off" dir="ltr" /></div>
@@ -98,8 +94,8 @@
           {
             <tr>
               <td>@When(w.At)</td>
-              <td>@(w.ActorName ?? w.ActorId)</td>
-              <td>@(w.TargetName ?? w.TargetUserId)</td>
+              <td>@Person(w.ActorId, w.ActorName)</td>
+              <td>@Person(w.TargetUserId, w.TargetName)</td>
               <td><code>@w.Method</code></td>
               <td class="imp-route" dir="ltr"><code>@w.Path</code></td>
               <td class="@(w.StatusCode >= 400 ? "imp-refusal" : "")">@w.StatusCode</td>
@@ -140,6 +136,7 @@
     _file = null;
     await RunAsync(async () => _page = await Api.ListWritesAsync(Session, Blank(_actor), Blank(_target), Blank(_path), Blank(_method),
       DayStart(_from), DayEnd(_to), _pageNumber, PageSize), toast: false);
+    if (_page is not null) await ResolveNamesAsync(_page.Items.SelectMany(w => new[] { (w.ActorId, w.ActorName), (w.TargetUserId, w.TargetName) }));
   }
 
   // The generated client drops the body of a file answer, so the export is read with the same HttpClient (the
