@@ -57,7 +57,7 @@
 .imp-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; align-items: end; }
 .imp-filters .imp-actions { margin-block-start: 0; }
 .imp-wide { grid-column: 1 / -1; margin: 0; }
-.imp-table-wrap { overflow-x: auto; margin-block-end: 12px; border: 1px solid var(--mud-palette-lines-default); border-radius: var(--mud-default-borderradius, 8px); }
+.imp-table-wrap { position: relative; overflow-x: auto; margin-block-end: 12px; border: 1px solid var(--mud-palette-lines-default); border-radius: var(--mud-default-borderradius, 8px); }
 .imp-table { inline-size: 100%; border-collapse: collapse; font-size: .875rem; }
 .imp-table th, .imp-table td { padding-block: 8px; padding-inline: 12px; text-align: start; vertical-align: top; border-block-end: 1px solid var(--mud-palette-lines-default); }
 .imp-table th { color: var(--mud-palette-text-secondary); font-weight: 500; white-space: nowrap; }
@@ -69,7 +69,8 @@
 .imp-tag.imp-running { margin-inline-start: 0; background: var(--mud-palette-warning); color: var(--mud-palette-warning-text, #000); }
 .imp-block { display: block; }
 .imp-pager { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
-.imp-visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Positioned inside its .imp-table-wrap, so it stays in the scroll box and never widens the page (RTL, 375 px). */
+.imp-visually-hidden { position: absolute; inset-block-start: 0; inset-inline-start: 0; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @media (max-width: 600px) {
     .imp-grid, .imp-facts { grid-template-columns: minmax(0, 1fr); }
