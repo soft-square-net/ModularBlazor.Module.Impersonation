@@ -1,0 +1,192 @@
+@page "/impersonation"
+@inherits ImpersonationPageBase
+
+@*
+  The picker: the members who hold rights in this tenant, each with the rules' answer for you; a reason (required) and
+  a length; then the host's identity switch takes over and the banner shows on every page. Your running session, if
+  any, can be resumed or ended here.
+*@
+
+<PageHeader Title="@L["Act as another member"]" />
+
+<div class="mud-container imp-page">
+  <header class="imp-header">
+    <p class="mud-typography mud-typography-body1 imp-muted">@L["See and do what a member sees and does, for a limited time. Every change you make is recorded with your name, and the member is told afterwards."]</p>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 imp-alert imp-error" role="alert">@Error</p>
+  }
+
+  @if (Switch.Current is { } acting)
+  {
+    <section class="mud-paper mud-elevation-1 imp-card" role="status">
+      <h2 class="mud-typography mud-typography-h6">@L["You are acting as {0}", acting.Name ?? acting.Email ?? acting.UserId]</h2>
+      <p class="mud-typography mud-typography-body2 imp-muted">@L["Return to yourself before acting as someone else."]</p>
+      <div class="imp-actions">
+        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="ReturnAsync" disabled="@Busy">@L["Return to me"]</button>
+      </div>
+    </section>
+  }
+  else
+  {
+    @if (_current.Count > 0)
+    {
+      <section class="mud-paper mud-elevation-1 imp-card">
+        <h2 class="mud-typography mud-typography-h6">@L["Your running session"]</h2>
+        @foreach (var session in _current)
+        {
+          <div class="imp-session">
+            <p class="mud-typography mud-typography-body1">@L["As {0}, until {1}", session.TargetName ?? session.TargetUserId, When(session.ExpiresAt)]</p>
+            <p class="mud-typography mud-typography-body2 imp-muted">@session.Reason</p>
+            <div class="imp-actions">
+              <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => ResumeAsync(session)" disabled="@Busy">@L["Resume"]</button>
+              <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => EndAsync(session)" disabled="@Busy">@L["End it"]</button>
+            </div>
+          </div>
+        }
+      </section>
+    }
+
+    <section class="mud-paper mud-elevation-1 imp-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Choose a member"]</h2>
+      <div class="mud-input-control imp-search">
+        <label class="mud-input-label" for="imp-search">@L["Search by name"]</label>
+        <div class="mud-input-wrapper">
+          <input id="imp-search" class="mud-input-slot" type="search" @bind="_search" @bind:event="oninput" autocomplete="off" />
+        </div>
+      </div>
+
+      @if (_candidates is null)
+      {
+        <p class="mud-typography mud-typography-body2 imp-muted">@(Busy ? L["Loading…"] : L["The members could not be read."])</p>
+      }
+      else if (Shown.Count == 0)
+      {
+        <p class="mud-typography mud-typography-body2 imp-muted">@L["No member matches."]</p>
+      }
+      else
+      {
+        <ul class="imp-list" role="listbox" aria-label="@L["Members"]">
+          @foreach (var member in Shown)
+          {
+            var selected = member.UserId == _selected?.UserId;
+            <li role="option" aria-selected="@(selected ? "true" : "false")" aria-disabled="@(member.Allowed ? "false" : "true")"
+                class="imp-member @(selected ? "imp-selected" : "") @(member.Allowed ? "" : "imp-refused")">
+              <button type="button" class="imp-member-button" @onclick="() => Select(member)" disabled="@(!member.Allowed)">
+                <span class="mud-typography mud-typography-body1">@(member.Name ?? member.UserId)</span>
+                <span class="mud-typography mud-typography-caption imp-muted imp-permissions">@string.Join(", ", member.Permissions)</span>
+                @if (!member.Allowed)
+                {
+                  <span class="mud-typography mud-typography-caption imp-refusal">@member.Refusal</span>
+                }
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    @if (_selected is { } target)
+    {
+      <section class="mud-paper mud-elevation-1 imp-card">
+        <h2 class="mud-typography mud-typography-h6">@L["Act as {0}", target.Name ?? target.UserId]</h2>
+        <div class="imp-grid">
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="imp-reason">@L["Reason"] *</label>
+            <div class="mud-input-wrapper">
+              <textarea id="imp-reason" class="mud-input-slot" maxlength="500" required @bind="_reason" @bind:event="oninput"></textarea>
+            </div>
+            <p class="mud-input-helper-text">@L["The member and the audit see it."]</p>
+          </div>
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="imp-minutes">@L["Minutes"]</label>
+            <div class="mud-input-wrapper">
+              <input id="imp-minutes" class="mud-input-slot" type="number" min="1" max="@_maxMinutes" @bind="_minutes" />
+            </div>
+            <p class="mud-input-helper-text">@L["At most {0} minutes in this tenant.", _maxMinutes]</p>
+          </div>
+        </div>
+        <div class="imp-actions">
+          <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="StartAsync"
+                  disabled="@(Busy || string.IsNullOrWhiteSpace(_reason))">@L["Start acting"]</button>
+          <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => _selected = null">@L["Cancel"]</button>
+        </div>
+      </section>
+    }
+  }
+</div>
+
+@code {
+  private List<CandidateDto>? _candidates;
+  private List<SessionDto> _current = [];
+  private CandidateDto? _selected;
+  private string _search = "";
+  private string _reason = "";
+  private int _minutes = 30;
+  private int _maxMinutes = 60;
+
+  private IReadOnlyList<CandidateDto> Shown => _candidates is null ? [] : _candidates
+    .Where(c => string.IsNullOrWhiteSpace(_search)
+      || (c.Name ?? "").Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase)
+      || c.UserId.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase))
+    .ToList();
+
+  protected override Task OnInitializedAsync() => LoadAsync();
+
+  private async Task LoadAsync()
+  {
+    if (Switch.Current is not null) return;
+    await RunAsync(async () =>
+    {
+      _current = (await Api.ListCurrentSessionsAsync()).ToList();
+      var limits = await Api.GetSettingsAsync();
+      _minutes = limits.DefaultMinutes;
+      _maxMinutes = limits.MaxMinutes;
+      _candidates = (await Api.ListCandidatesAsync(null)).ToList();
+    }, toast: false);
+  }
+
+  private void Select(CandidateDto member)
+  {
+    if (!member.Allowed) return;
+    _selected = member;
+  }
+
+  private async Task StartAsync()
+  {
+    if (_selected is not { } target) return;
+    SessionDto? session = null;
+    if (!await RunAsync(async () => session = await Api.StartSessionAsync(new NewSession
+        { TargetUserId = target.UserId, Reason = _reason.Trim(), Minutes = Math.Clamp(_minutes, 1, _maxMinutes) })))
+      return;
+    await SwitchAsync(session!, endWhenRefused: true);
+  }
+
+  private Task ResumeAsync(SessionDto session) => SwitchAsync(session, endWhenRefused: false);
+
+  private async Task SwitchAsync(SessionDto session, bool endWhenRefused)
+  {
+    var result = IdentitySwitchResult.SessionNotActive;
+    await RunAsync(async () => result = await Switch.StartAsync(session.Id.ToString()));
+    if (result == IdentitySwitchResult.Started)
+    {
+      Nav.NavigateTo("");
+      return;
+    }
+    Error = Describe(result);
+    await MudTail.ToastAsync(Error, "error");
+    // A session that never started is ended, so it does not wait for its time to run out.
+    if (endWhenRefused) await RunAsync(() => Api.EndSessionAsync(session.Id), toast: false);
+    await RunAsync(async () => _current = (await Api.ListCurrentSessionsAsync()).ToList(), toast: false);
+  }
+
+  private async Task EndAsync(SessionDto session) =>
+    await RunAsync(() => Api.EndSessionAsync(session.Id), async () => _current = (await Api.ListCurrentSessionsAsync()).ToList());
+
+  private async Task ReturnAsync()
+  {
+    if (await RunAsync(() => Switch.ReturnAsync())) await LoadAsync();
+  }
+}

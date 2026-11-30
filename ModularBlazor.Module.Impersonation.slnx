@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/WebApi.Modules.Impersonation.Core/WebApi.Modules.Impersonation.Core.csproj" />
+    <Project Path="src/WebApi.Modules.Impersonation.UseCases/WebApi.Modules.Impersonation.UseCases.csproj" />
+    <Project Path="src/WebApi.Modules.Impersonation.Infrastructure/WebApi.Modules.Impersonation.Infrastructure.csproj" />
+    <Project Path="src/WebApi.Modules.Impersonation.Web/WebApi.Modules.Impersonation.Web.csproj" />
+    <Project Path="src/WebApi.Modules.Impersonation.Client/WebApi.Modules.Impersonation.Client.csproj" />
+    <Project Path="src/Module.Impersonation/Module.Impersonation.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WebApi.Modules.Impersonation.UnitTests/WebApi.Modules.Impersonation.UnitTests.csproj" />
+    <Project Path="tests/WebApi.Modules.Impersonation.IntegrationTests/WebApi.Modules.Impersonation.IntegrationTests.csproj" />
+  </Folder>
+</Solution>

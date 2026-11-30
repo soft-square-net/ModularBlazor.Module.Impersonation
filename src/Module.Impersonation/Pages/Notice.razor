@@ -1,0 +1,60 @@
+@page "/impersonation/notices/{Id:guid}"
+@inherits ImpersonationPageBase
+
+@*
+  The notice in My work: someone acted as you. Who, when, why, how it ended and how many changes were made in your
+  name. "Mark as read" closes it in My work.
+*@
+
+<PageHeader Title="@L["Someone acted as you"]" />
+
+<div class="mud-container imp-page">
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 imp-alert imp-error" role="alert">@Error</p>
+  }
+
+  @if (_notice is null)
+  {
+    <p class="mud-typography mud-typography-body2 imp-muted">@(Busy ? L["Loading…"] : L["This notice could not be read."])</p>
+  }
+  else
+  {
+    <section class="mud-paper mud-elevation-1 imp-card">
+      <h2 class="mud-typography mud-typography-h6">
+        @(_notice.ByPlatformAdmin ? L["{0} (a platform administrator) acted as you", Who] : L["{0} acted as you", Who])
+      </h2>
+      <dl class="imp-facts">
+        <dt>@L["From"]</dt><dd>@When(_notice.StartedAt)</dd>
+        <dt>@L["Until"]</dt><dd>@When(_notice.EndedAt)</dd>
+        <dt>@L["Reason"]</dt><dd>@_notice.Reason</dd>
+        <dt>@L["How it ended"]</dt><dd>@EndReason(_notice.EndReason)</dd>
+        <dt>@L["Changes made in your name"]</dt><dd>@_notice.Writes</dd>
+      </dl>
+      <div class="imp-actions">
+        @if (_notice.Read)
+        {
+          <span class="mud-typography mud-typography-body2 imp-muted">@L["Read"]</span>
+        }
+        else
+        {
+          <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="MarkReadAsync" disabled="@Busy">@L["Mark as read"]</button>
+        }
+      </div>
+    </section>
+  }
+</div>
+
+@code {
+  [Parameter] public Guid Id { get; set; }
+
+  private NoticeDto? _notice;
+
+  private string Who => _notice?.ActorName ?? _notice?.ActorId ?? "";
+
+  protected override async Task OnParametersSetAsync() =>
+    await RunAsync(async () => _notice = await Api.GetNoticeAsync(Id), toast: false);
+
+  private async Task MarkReadAsync() =>
+    await RunAsync(() => Api.MarkNoticeReadAsync(Id), async () => _notice = await Api.GetNoticeAsync(Id));
+}
