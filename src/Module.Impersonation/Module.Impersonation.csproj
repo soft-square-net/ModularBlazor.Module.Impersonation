@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <Sdk Name="soft.square.net.ModularBlazor.Module.Sdk" />
+
+  <!--
+    The Blazor client module of Impersonation, loaded by ModularBlazor.BlzWebClient: the picker ("Act as…", a menu link and a
+    header action), the running session and the notice a member gets afterwards, over the module's API and the host's
+    identity switch, in English and Arabic (i18n/ar.json, embedded).
+
+    Shipped as soft.square.net.Module.Impersonation.dll alone (the client part of the module). The API client is its own
+    hidden client module (WebApi.Modules.Impersonation.Client, listed in Dependencies): referenced here to compile, never
+    copied (Private=false). The host provides ModularBlazor.Abstractions (the Module SDK), Microsoft.Extensions.Http
+    and the WebAssembly authentication package.
+  -->
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Localization.Abstractions" Version="10.0.*" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.*" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" Version="10.0.*" PrivateAssets="all" />
+    <ProjectReference Include="..\WebApi.Modules.Impersonation.Client\WebApi.Modules.Impersonation.Client.csproj" Private="false" />
+  </ItemGroup>
+
+  <!-- The translations ship inside the module, under the names the host's localizer looks for. -->
+  <ItemGroup>
+    <Content Remove="i18n/**" />
+    <None Remove="i18n/**" />
+    <EmbeddedResource Include="i18n/*.json" LogicalName="i18n/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

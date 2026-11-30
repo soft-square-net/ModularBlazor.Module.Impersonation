@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Sdk Name="soft.square.net.ModularBlazor.Module.Sdk" />
+
+  <!--
+    Infrastructure: the tenant DbContext (Data/ImpersonationDbContext.cs), the entity mappings (Data/Config) and the
+    migrations, one set per engine (Data/Migrations/<Provider>), the identity service's ticket client and the
+    session clock. References Core and UseCases.
+    The Module SDK compiles it against WebApi.Data (EF Core, TenantDbContext, repositories), provided by the host, and
+    makes it loadable on its own (EnableDynamicLoading), which dotnet-ef needs to add migrations to this project.
+    It is not the entry assembly: WebApi.Modules.Impersonation.Web is.
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\WebApi.Modules.Impersonation.Core\WebApi.Modules.Impersonation.Core.csproj" />
+    <!-- The use cases' interfaces it implements (identity tickets) and the command the clock sends. -->
+    <ProjectReference Include="..\WebApi.Modules.Impersonation.UseCases\WebApi.Modules.Impersonation.UseCases.csproj" />
+  </ItemGroup>
+
+</Project>
