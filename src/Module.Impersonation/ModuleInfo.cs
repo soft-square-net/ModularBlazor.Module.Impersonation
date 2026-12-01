@@ -10,14 +10,14 @@ using soft.square.net.Module.Impersonation.Components;
 
 // The menu (shown before the module is downloaded): one group, each link for those whose permissions its page needs.
 // A group with no link the person may see is not shown.
-[assembly: MenuGroup("impersonation", "Impersonation", Icon = "supervisor_account", Order = 90)]
-[assembly: MenuLink("act-as", "Act as…", "impersonation", Parent = "impersonation", Icon = "supervisor_account", Order = 10,
+[assembly: MenuGroup("impersonation", "Impersonation", Icon = "user-cog", Order = 90)]
+[assembly: MenuLink("act-as", "Act as…", "impersonation", Parent = "impersonation", Icon = "user-cog", Order = 10,
     Permissions = new[] { "impersonation.use", "platform.impersonate" })]
-[assembly: MenuLink("sessions", "Sessions", "impersonation/sessions", Parent = "impersonation", Icon = "history", Order = 20,
+[assembly: MenuLink("sessions", "Sessions", "impersonation/sessions", Parent = "impersonation", Icon = "clock", Order = 20,
     Permissions = new[] { "impersonation.audit.read", "impersonation.manage" })]
-[assembly: MenuLink("audit", "Audit log", "impersonation/audit", Parent = "impersonation", Icon = "fact_check", Order = 30,
+[assembly: MenuLink("audit", "Audit log", "impersonation/audit", Parent = "impersonation", Icon = "list-checks", Order = 30,
     Permissions = new[] { "impersonation.audit.read", "impersonation.manage" })]
-[assembly: MenuLink("settings", "Settings", "impersonation/settings", Parent = "impersonation", Icon = "tune", Order = 40,
+[assembly: MenuLink("settings", "Settings", "impersonation/settings", Parent = "impersonation", Icon = "sliders-horizontal", Order = 40,
     Permissions = new[] { "impersonation.manage", "platform.tenants.manage" })]
 
 // "Act as…" in the top bar once the module is loaded.
